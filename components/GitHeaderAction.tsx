@@ -32,7 +32,8 @@ export function GitHeaderAction({ threadId }: { threadId: string }) {
         variant="ghost"
         size="icon"
         className="size-7"
-        aria-label={open ? "Hide git panel" : "Show git panel"}
+        aria-label={open ? "Hide Git panel" : "Show Git panel"}
+        title={open ? "Hide Git panel" : "Show Git panel"}
         aria-pressed={open}
         onClick={toggleRailOpen}
       >

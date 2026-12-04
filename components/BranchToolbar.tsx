@@ -85,13 +85,14 @@ export function BranchToolbar({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, [menuOpen]);
 
+  const commits = (count: number): string => `${count} ${count === 1 ? "commit" : "commits"}`;
   const syncTitle =
     count.ahead > 0 && count.behind > 0
-      ? `Pull ${count.behind} then push ${count.ahead} commit(s)`
+      ? `Pull ${commits(count.behind)} then push ${commits(count.ahead)}`
       : count.ahead > 0
-        ? `Push ${count.ahead} commit(s)`
+        ? `Push ${commits(count.ahead)}`
         : count.behind > 0
-          ? `Pull ${count.behind} commit(s)`
+          ? `Pull ${commits(count.behind)}`
           : "Up to date — sync anyway";
 
   const pick = (next: string) => {
@@ -108,9 +109,9 @@ export function BranchToolbar({
           disabled={isBusy}
           aria-haspopup="menu"
           aria-expanded={open}
-          title="Current branch — click to switch"
+          title={branch === "" ? "Switch branch" : `Current branch: ${branch}. Click to switch.`}
           onClick={() => setOpen((value) => !value)}
-          className="flex max-w-full items-center gap-1.5 rounded px-1.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-state-hover disabled:opacity-50"
+          className="flex max-w-full items-center gap-1.5 rounded px-1.5 py-1 text-[11px] font-medium text-foreground transition-colors hover:bg-state-hover disabled:opacity-50 max-md:pointer-coarse:min-h-9"
         >
           <Icon name="GitBranch" className="size-3.5 shrink-0 text-muted-foreground" />
           <span className="truncate">{branch}</span>
@@ -124,8 +125,8 @@ export function BranchToolbar({
           >
             {branches.length > 0 ? (
               <>
-                <div className="px-3 py-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Local
+                <div className="px-3 py-1 text-[10px] font-medium text-muted-foreground">
+                  Local branches
                 </div>
                 {branches.map((name) => {
                   const isCurrent = name === branch;
@@ -144,7 +145,7 @@ export function BranchToolbar({
                       <button
                         type="button"
                         role="menuitem"
-                        title={name}
+                        title={isCurrent ? `${name} (checked out)` : `Check out ${name}`}
                         onClick={() => pick(name)}
                         className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-[10px] text-left transition-none"
                       >
@@ -196,15 +197,15 @@ export function BranchToolbar({
             ) : null}
             {remoteBranches.length > 0 ? (
               <>
-                <div className="mt-1 border-t border-border px-3 py-1 text-[9px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Remote
+                <div className="mt-1 border-t border-border px-3 py-1 text-[10px] font-medium text-muted-foreground">
+                  Remote branches
                 </div>
                 {remoteBranches.map((name) => (
                   <button
                     key={name}
                     type="button"
                     role="menuitem"
-                    title={name}
+                    title={name === branch ? `${name} (checked out)` : `Check out ${name}`}
                     onClick={() => pick(name)}
                     className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-[10px] text-left transition-none hover:bg-state-hover"
                   >
@@ -234,9 +235,10 @@ export function BranchToolbar({
         <Button
           type="button"
           variant="ghost"
-          className="h-7 px-2"
+          className="h-7 px-2 max-md:pointer-coarse:h-9"
           disabled={isBusy}
           aria-label={syncTitle}
+          title={syncTitle}
           onClick={onSync}
         >
           <Icon name="ArrowReloadHorizontal" className="size-3.5" />
@@ -248,11 +250,12 @@ export function BranchToolbar({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-7"
+          className="size-7 max-md:pointer-coarse:size-9"
           disabled={isBusy}
           aria-haspopup="menu"
           aria-expanded={menuOpen}
-          aria-label="More actions"
+          aria-label="Branch and view actions"
+          title="Branch and view actions"
           onClick={() => setMenuOpen((value) => !value)}
         >
           <Icon name="MoreHorizontal" className="size-3.5" />
@@ -273,7 +276,7 @@ export function BranchToolbar({
               }}
               className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-none hover:bg-state-hover disabled:opacity-50"
             >
-              {viewMode === "flat" ? "View as Tree" : "View as List"}
+              {viewMode === "flat" ? "View as tree" : "View as list"}
             </button>
             <button
               type="button"
@@ -309,7 +312,7 @@ export function BranchToolbar({
               }}
               className="flex w-full items-center gap-2 px-3 py-1.5 text-left transition-none hover:bg-state-hover disabled:opacity-50"
             >
-              Reload
+              Refresh status
             </button>
           </div>
         ) : null}

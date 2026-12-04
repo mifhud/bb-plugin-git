@@ -15,7 +15,8 @@ export function NewThreadGitAction() {
       variant="ghost"
       size="icon"
       className="size-7"
-      aria-label="Show git panel"
+      aria-label="Show Git panel"
+      title="Show Git panel"
       onClick={() => writeStoredOpen(true)}
     >
       <Icon name="GitBranch" className="size-4" />

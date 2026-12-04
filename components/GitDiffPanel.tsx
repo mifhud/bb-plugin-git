@@ -84,10 +84,18 @@ export function GitDiffPanel({ params }: PluginThreadPanelProps | PluginNewThrea
     );
   }
   if (error !== null) {
-    return <p className="p-4 text-[11px] text-destructive">{error}</p>;
+    return (
+      <p role="alert" className="p-4 text-[11px] text-destructive">
+        {error}
+      </p>
+    );
   }
   if (rootId === null) {
-    return <p className="p-4 text-center text-[11px] text-muted-foreground">Loading diff…</p>;
+    return (
+      <p aria-live="polite" className="p-4 text-center text-[11px] text-muted-foreground">
+        Loading diff…
+      </p>
+    );
   }
   return <DiffView rootId={rootId} repo={request.repo} target={request.target} />;
 }

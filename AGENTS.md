@@ -75,4 +75,4 @@ bb plugin reload git  # Reload the plugin inside a running BB
 
 - TypeScript strict; ESNext modules (`"type": "module"`); JSX via `react-jsx`.
 - Tailwind classes must resolve against BB's host tokens (`text-success`, `text-warning`, `text-destructive`, `bg-state-hover`, `bg-sidebar`, `border-sidebar-border`, …) — the build compiles plugin CSS referencing host CSS variables. Avoid inventing tokens (there is no `text-info`).
-- Native `<button>` takes `title`; the shared `Button` component omits `title` — use `aria-label` for tooltips there.
+- The shared `Button` supports `title`; pair it with `aria-label` for icon-only actions so mouse users get a native tooltip and screen readers get an accessible name.

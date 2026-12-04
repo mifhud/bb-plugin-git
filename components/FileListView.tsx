@@ -77,13 +77,13 @@ function FileActionIcon({ action, disabled }: { action: FileAction; disabled: bo
         event.stopPropagation();
         action.onClick();
       }}
-      className={`flex size-5 items-center justify-center rounded text-xs leading-none transition-colors hover:bg-state-active disabled:opacity-40 ${
+      className={`flex size-5 items-center justify-center rounded text-xs leading-none transition-colors hover:bg-state-active disabled:opacity-40 max-md:pointer-coarse:size-8 ${
         action.destructive
           ? "text-destructive hover:text-destructive"
           : "text-muted-foreground hover:text-foreground"
       }`}
     >
-      <Icon name={action.icon} className="size-3" />
+      <Icon name={action.icon} className="size-3 max-md:pointer-coarse:size-4" />
     </button>
   );
 }
@@ -107,7 +107,7 @@ export function FileListView<T extends FileItem>({
   disabled?: boolean;
 }) {
   const handleFileKeyDown = (event: React.KeyboardEvent, file: string) => {
-    if (event.key === "Enter") {
+    if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
       onFileClick(file);
     }
@@ -118,7 +118,7 @@ export function FileListView<T extends FileItem>({
     if (action === undefined) return null;
     return (
       <span
-        className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+        className="flex shrink-0 items-center gap-0.5 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-md:pointer-coarse:opacity-100 max-md:pointer-coarse:pointer-events-auto"
         onClick={(event) => event.stopPropagation()}
         role="none"
       >
@@ -130,25 +130,39 @@ export function FileListView<T extends FileItem>({
   if (viewMode === "flat") {
     return (
       <>
-        {files.map((item) => (
-          <FileRowContextMenu key={item.file} entries={fileContextMenu?.(item.file)}>
-            <div
-              role="button"
-              tabIndex={0}
-              className="group flex cursor-pointer items-center justify-between gap-2 px-2 py-0.5 text-[11px] transition-colors hover:bg-state-hover"
-              onClick={() => onFileClick(item.file)}
-              onKeyDown={(event) => handleFileKeyDown(event, item.file)}
-              title={item.file}
-            >
-              <span className="min-w-0 flex-1 truncate">{item.file}</span>
-              <span className="shrink-0 font-mono text-[10px] tabular-nums">
-                <span className="text-success">+{item.additions ?? 0}</span>{" "}
-                <span className="text-destructive">−{item.deletions ?? 0}</span>
-              </span>
-              {renderAction(item.file)}
-            </div>
-          </FileRowContextMenu>
-        ))}
+        {files.map((item) => {
+          const parts = item.file.split("/");
+          const fileName = parts.pop() ?? item.file;
+          const dirPath = parts.join("/");
+          return (
+            <FileRowContextMenu key={item.file} entries={fileContextMenu?.(item.file)}>
+              <div
+                role="button"
+                tabIndex={0}
+                className="group flex cursor-pointer items-center justify-between gap-2 px-2 py-0.5 text-[11px] transition-colors hover:bg-state-hover"
+                onClick={() => onFileClick(item.file)}
+                onKeyDown={(event) => handleFileKeyDown(event, item.file)}
+                title={item.file}
+              >
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                  <FileTypeIcon name={fileName} className="size-3 shrink-0" />
+                  <span className="truncate">{fileName}</span>
+                  {dirPath !== "" ? (
+                    <span className="min-w-0 truncate text-[10px] text-muted-foreground">{dirPath}</span>
+                  ) : null}
+                </span>
+                <span
+                  className="shrink-0 font-mono text-[10px] tabular-nums"
+                  aria-label={`${item.additions ?? 0} additions, ${item.deletions ?? 0} deletions`}
+                >
+                  <span className="text-success">+{item.additions ?? 0}</span>{" "}
+                  <span className="text-destructive">−{item.deletions ?? 0}</span>
+                </span>
+                {renderAction(item.file)}
+              </div>
+            </FileRowContextMenu>
+          );
+        })}
       </>
     );
   }
@@ -208,6 +222,7 @@ export function FileListView<T extends FileItem>({
               onClick={() => toggle(node.id)}
               role="button"
               tabIndex={0}
+              aria-expanded={isOpen}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   event.preventDefault();
@@ -226,7 +241,7 @@ export function FileListView<T extends FileItem>({
                 />
                 <span className="min-w-0 truncate">{node.name}</span>
               </span>
-              <span className="rounded-full border border-border px-1 text-[9px] text-muted-foreground">
+              <span className="rounded-full border border-border px-1 text-[10px] text-muted-foreground">
                 {node.changeCount}
               </span>
             </div>
@@ -250,9 +265,12 @@ export function FileListView<T extends FileItem>({
           >
             <span className="min-w-0 flex-1 truncate">
               <FileTypeIcon name={fileName} className="size-3 shrink-0" />
-              {data.file}
+              {fileName}
             </span>
-            <span className="shrink-0 font-mono text-[10px] tabular-nums">
+            <span
+              className="shrink-0 font-mono text-[10px] tabular-nums"
+              aria-label={`${data.additions ?? 0} additions, ${data.deletions ?? 0} deletions`}
+            >
               <span className="text-success">+{data.additions ?? 0}</span>{" "}
               <span className="text-destructive">−{data.deletions ?? 0}</span>
             </span>

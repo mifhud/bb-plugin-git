@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useRpc, useSettings } from "@get-bb/plugin-sdk/app";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
@@ -375,6 +376,7 @@ export function HistoryView({
           <Icon name="Search" className="absolute left-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
+            aria-label="Search commits"
             placeholder="Search commits by message, author, hash…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -384,6 +386,7 @@ export function HistoryView({
             <button
               type="button"
               aria-label="Clear search"
+              title="Clear search"
               className="absolute right-1 top-1/2 -translate-y-1/2 rounded text-muted-foreground hover:bg-state-hover"
               onClick={() => setQuery("")}
             >
@@ -392,7 +395,7 @@ export function HistoryView({
           ) : null}
         </div>
         {isSearching ? (
-          <p className="px-1 pt-1 text-[10px] text-muted-foreground">
+          <p aria-live="polite" className="px-1 pt-1 text-[10px] text-muted-foreground">
             {displayCommits.length} matching {displayCommits.length === 1 ? "commit" : "commits"}
             {loadingMore
               ? " — searching…"
@@ -407,13 +410,13 @@ export function HistoryView({
         {isSearching && displayCommits.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-1 py-8 text-center">
             <Icon name="Search" className="size-4 text-muted-foreground" />
-{loadingMore ? (
+            {loadingMore ? (
               <p className="text-xs text-muted-foreground">Searching older commits…</p>
             ) : (
               <>
                 <p className="text-xs text-muted-foreground">No matching commits.</p>
                 {hasMore ? (
-                  <p className="text-[10px] text-muted-foreground">Searching older commits…</p>
+                  <p className="text-[10px] text-muted-foreground">Loading more history…</p>
                 ) : null}
               </>
             )}
@@ -477,6 +480,7 @@ export function HistoryView({
                   <div
                     role="button"
                     tabIndex={0}
+                    aria-expanded={isOpen}
                     className={
                       "group absolute left-0 right-0 cursor-pointer px-2 transition-colors " +
                       (isOpen ? "bg-state-hover" : "hover:bg-state-hover")
@@ -488,7 +492,8 @@ export function HistoryView({
                     }}
                     onClick={() => (isOpen ? collapseCommit(commit.hash) : expandCommit(commit.hash))}
                     onKeyDown={(event) => {
-                      if (event.key !== "Enter") return;
+                      if (event.key !== "Enter" && event.key !== " ") return;
+                      event.preventDefault();
                       if (isOpen) collapseCommit(commit.hash);
                       else expandCommit(commit.hash);
                     }}
@@ -512,7 +517,7 @@ export function HistoryView({
                           {(commit.refs ?? []).map((ref) => (
                             <span
                               key={ref}
-                              className="shrink-0 rounded border border-border px-1 text-[8px] text-primary"
+                              className="shrink-0 rounded border border-border px-1 text-[10px] font-medium text-primary"
                             >
                               {ref}
                             </span>
@@ -562,10 +567,12 @@ export function HistoryView({
                           size="icon"
                           className="size-6 shrink-0 ml-auto"
                           aria-label="Copy commit hash"
+                          title="Copy commit hash"
                           disabled={actionBusy}
                           onClick={() => {
                             void copyPlainText(commit.hash).then((copied) => {
-                              if (!copied) setError("Could not copy to the clipboard.");
+                              if (copied) toast.success("Commit hash copied");
+                              else toast.error("Could not copy the commit hash");
                             });
                           }}
                         >
@@ -581,7 +588,7 @@ export function HistoryView({
                             {commit.refs.map((ref) => (
                               <span
                                 key={ref}
-                                className="shrink-0 rounded border border-border px-1 text-[9px] text-muted-foreground"
+                                className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground"
                               >
                                 {ref}
                               </span>
@@ -593,7 +600,7 @@ export function HistoryView({
                           {commit.refs?.some((ref) => ref.startsWith("HEAD")) === true &&
                           commit.parents.length > 0 ? (
                             <CommitActionButton
-                              label="Undo Commit"
+                              label="Undo commit"
                               disabled={actionBusy}
                               onClick={() =>
                                 askCommit(
@@ -607,16 +614,16 @@ export function HistoryView({
                           ) : null}
                           {cherryPick !== null && cherryPick.show ? (
                             <CommitActionButton
-                              label="Cherry Pick"
+                              label="Cherry-pick"
                               disabled={actionBusy || !cherryPick.enabled}
                               hint={cherryPick.reason}
                               onClick={() =>
-                                askCommit(commit.hash, "cherry_pick", `Cherry Pick ${commit.shortHash} onto the current branch?`)
+                                askCommit(commit.hash, "cherry_pick", `Cherry-pick ${commit.shortHash} onto the current branch?`)
                               }
                             />
                           ) : null}
                           <CommitActionButton
-                            label="Revert"
+                            label="Revert commit"
                             disabled={actionBusy}
                             onClick={() =>
                               askCommit(commit.hash, "revert_commit", `Create a revert commit for ${commit.shortHash}?`)
@@ -628,7 +635,7 @@ export function HistoryView({
                             onClick={() => setResetPrompt(commit.hash)}
                           />
                           <CommitActionButton
-                            label="Rebase"
+                            label="Rebase onto…"
                             disabled={actionBusy}
                             onClick={() =>
                               askCommit(
@@ -643,7 +650,7 @@ export function HistoryView({
                       </div>
 
                       <div className="pr-2 py-1">
-                        <p className="pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <p className="pb-0.5 text-[10px] font-semibold text-muted-foreground">
                           Files ({commit.files?.length ?? 0})
                         </p>
                         {(commit.files ?? []).length === 0 ? (
@@ -665,7 +672,7 @@ export function HistoryView({
                                   ? undefined
                                   : (file) => [
                                       {
-                                        label: "File History",
+                                        label: "File history",
                                         onSelect: () => onFileHistory(file),
                                       },
                                     ]
@@ -724,7 +731,7 @@ export function HistoryView({
           message={confirm.message}
           confirmLabel={
             confirm.action === "cherry_pick"
-              ? "Cherry Pick"
+              ? "Cherry-pick"
               : confirm.action === "revert_commit"
                 ? "Revert"
                 : confirm.action === "undo_commit"
@@ -791,22 +798,21 @@ function CommitActionButton({
 }: {
   label: string;
   disabled: boolean;
-  /** Why the action is unavailable; the shared Button drops `title`, so a span carries it. */
+  /** Why the action is unavailable; shown as the native tooltip. */
   hint?: string | null;
   onClick: () => void;
 }) {
-  const button = (
+  return (
     <Button
       type="button"
       variant="outline"
       size="sm"
       className="h-6 px-2 text-[10px]"
       disabled={disabled}
+      title={hint ?? undefined}
       onClick={onClick}
     >
       {label}
     </Button>
   );
-
-  return hint === null ? button : <span title={hint}>{button}</span>;
 }

@@ -45,7 +45,7 @@ export default async function plugin(bb: BbPluginApi): Promise<void> {
     confirmDiscard: {
       type: "boolean",
       label: "Ask before discarding changes",
-      description: "Applies to discarding a file's changes and to Discard all.",
+      description: "Applies to discarding one file's changes and to discarding all unstaged changes.",
       default: true,
     },
     autoRefresh: {
@@ -77,7 +77,8 @@ export default async function plugin(bb: BbPluginApi): Promise<void> {
     stashStagedOnly: {
       type: "boolean",
       label: "Stash staged changes only by default",
-      description: "When enabled, the Stash tab's push checkbox defaults to checked (uses --staged). You can still override it per stash.",
+      description:
+        "When on, the Stash tab only stashes staged changes by default (uses --staged). You can override it per stash.",
       default: false,
     },
     autoCommitAfterGenerate: {

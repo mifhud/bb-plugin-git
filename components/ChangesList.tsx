@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Icon } from "@/components/ui/icon";
+import { Icon, type IconName } from "@/components/ui/icon";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -85,14 +85,9 @@ export function ChangesList(props: ChangesListProps) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center justify-between border-b border-sidebar-border px-2 py-1">
-        <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-          Changes
-        </span>
-      </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-4">
         <Section
-          title="Staged Changes"
+          title="Staged changes"
           count={staged.length}
           open={stagedOpen}
           onToggle={() => setStagedOpen((value) => !value)}
@@ -132,7 +127,7 @@ export function ChangesList(props: ChangesListProps) {
           : null}
 
         <Section
-          title="Changes"
+          title="Unstaged changes"
           count={unstaged.length}
           open={unstagedOpen}
           onToggle={() => setUnstagedOpen((value) => !value)}
@@ -154,7 +149,7 @@ export function ChangesList(props: ChangesListProps) {
             <>
               <SectionAction
                 title="Discard all unstaged changes"
-                glyph="↺"
+                icon="Trash2"
                 destructive
                 disabled={isBusy || unstaged.length === 0}
                 onClick={props.onDiscardAll}
@@ -197,7 +192,7 @@ interface SectionMenuItem {
   onClick: () => void;
 }
 
-/** Section header for "Staged Changes" / "Changes". Left-click toggles the
+/** Section header for "Staged changes" / "Unstaged changes". Left-click toggles the
  *  collapse; right-click opens a context menu of the section's bulk actions
  *  (the same ones the inline buttons offer), so every section action is
  *  reachable both inline and via right-click. When the panel is busy the
@@ -220,31 +215,24 @@ function Section({
   actions?: React.ReactNode;
 }) {
   const header = (
-    <div
-      className="group flex cursor-pointer items-center justify-between px-2 py-1 transition-colors hover:bg-state-hover"
-      onClick={onToggle}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          onToggle();
-        }
-      }}
-    >
-      <span className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+    <div className="group flex items-center justify-between gap-1 px-2 py-1 transition-colors hover:bg-state-hover">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-xs font-semibold text-foreground"
+      >
         <Icon
           name={open ? "ChevronDown" : "ChevronRight"}
           className="size-3 shrink-0 text-muted-foreground"
         />
-        {title}
-        <span className="rounded-full border border-border px-1.5 text-[9px] font-normal text-muted-foreground">
+        <span className="truncate">{title}</span>
+        <span className="shrink-0 rounded-full border border-border px-1.5 text-[10px] font-normal text-muted-foreground">
           {count}
         </span>
-      </span>
+      </button>
       <span
-        className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
-        onClick={(event) => event.stopPropagation()}
+        className="flex shrink-0 items-center gap-0.5 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-md:pointer-coarse:opacity-100 max-md:pointer-coarse:pointer-events-auto"
         role="none"
       >
         {actions}
@@ -280,12 +268,14 @@ function Section({
 function SectionAction({
   title,
   glyph,
+  icon,
   destructive = false,
   disabled,
   onClick,
 }: {
   title: string;
-  glyph: string;
+  glyph?: string;
+  icon?: IconName;
   destructive?: boolean;
   disabled: boolean;
   onClick: () => void;
@@ -297,11 +287,15 @@ function SectionAction({
       aria-label={title}
       disabled={disabled}
       onClick={onClick}
-      className={`flex size-5 items-center justify-center rounded text-xs leading-none transition-colors hover:bg-state-active disabled:opacity-40 ${
+      className={`flex size-5 items-center justify-center rounded text-xs leading-none transition-colors hover:bg-state-active disabled:opacity-40 max-md:pointer-coarse:size-8 ${
         destructive ? "text-destructive hover:text-destructive" : "text-muted-foreground hover:text-foreground"
       }`}
     >
-      {glyph}
+      {icon !== undefined ? (
+        <Icon name={icon} className="size-3 max-md:pointer-coarse:size-4" aria-hidden />
+      ) : (
+        glyph
+      )}
     </button>
   );
 }
@@ -338,24 +332,24 @@ function RowContextMenu({
         {!isStaged ? (
           <>
             <ContextMenuItem onSelect={() => onStage(target)}>
-              Stage Changes
+              Stage changes
             </ContextMenuItem>
             <ContextMenuItem
               onSelect={() => onDiscard(target)}
               className="text-destructive focus:text-destructive"
             >
-              Discard Changes
+              Discard changes
             </ContextMenuItem>
           </>
         ) : (
           <ContextMenuItem onSelect={() => onUnstage(target)}>
-            Unstage Changes
+            Unstage changes
           </ContextMenuItem>
         )}
         {onFileHistory !== undefined ? (
           <>
             <ContextMenuItem onSelect={() => onFileHistory(target)}>
-              File History
+              File history
             </ContextMenuItem>
           </>
         ) : null}
@@ -404,24 +398,27 @@ function FileRow({
       role="button"
       tabIndex={0}
       onKeyDown={(event) => {
-        if (event.key === "Enter") onOpenDiff(change, isStaged);
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onOpenDiff(change, isStaged);
+        }
       }}
       title={change.file}
     >
       <span className="flex min-w-0 flex-1 items-center gap-1.5">
         <span
-          className={`w-3 shrink-0 text-center font-mono text-[9px] font-bold ${info.colorClass}`}
+          className={`w-3 shrink-0 text-center font-mono text-[10px] font-bold ${info.colorClass}`}
           title={info.label}
         >
           {info.charStatus}
         </span>
         <span className={`truncate ${info.colorClass}`}>{fileName}</span>
         {dirPath !== "" ? (
-          <span className="min-w-0 truncate text-[9px] text-muted-foreground">{dirPath}</span>
+          <span className="min-w-0 truncate text-[10px] text-muted-foreground">{dirPath}</span>
         ) : null}
       </span>
       <span
-        className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+        className="flex shrink-0 items-center gap-0.5 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-md:pointer-coarse:opacity-100 max-md:pointer-coarse:pointer-events-auto"
         onClick={(event) => event.stopPropagation()}
         role="none"
       >
@@ -429,7 +426,7 @@ function FileRow({
           <>
             <SectionAction
               title="Discard changes"
-              glyph="↺"
+              icon="Trash2"
               destructive
               disabled={disabled}
               onClick={() => onDiscard(change.file)}
@@ -551,6 +548,7 @@ function TreeRows({
                 onClick={() => toggle(node.id)}
                 role="button"
                 tabIndex={0}
+                aria-expanded={isOpen}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
@@ -565,12 +563,12 @@ function TreeRows({
                   </span>
                   <Icon name={isOpen ? "FolderOpen" : "Folder"} className="size-3.5 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 truncate font-medium text-foreground">{node.name}</span>
-                  <span className="rounded-full border border-border px-1 text-[9px] text-muted-foreground">
+                  <span className="rounded-full border border-border px-1 text-[10px] text-muted-foreground">
                     {node.changeCount}
                   </span>
                 </span>
                 <span
-                  className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100"
+                  className="flex shrink-0 items-center gap-0.5 opacity-0 pointer-events-none transition-opacity group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto max-md:pointer-coarse:opacity-100 max-md:pointer-coarse:pointer-events-auto"
                   onClick={(event) => event.stopPropagation()}
                   role="none"
                 >
@@ -578,7 +576,7 @@ function TreeRows({
                     <>
                       <SectionAction
                         title="Discard folder changes"
-                        glyph="↺"
+                        icon="Trash2"
                         destructive
                         disabled={isBusy}
                         onClick={() => onDiscard(node.path)}

@@ -29,11 +29,26 @@ const MODIFIED_CLASSES = "text-primary";
 const UNTRACKED_CLASSES = "text-success";
 const DELETED_CLASSES = "text-destructive";
 const RENAMED_CLASSES = "text-warning";
+const CONFLICT_CLASSES = "text-warning";
+
+/** Porcelain XY combinations that represent an unresolved merge conflict. */
+const CONFLICT_CODES = new Set(["DD", "AU", "UD", "UA", "DU", "AA", "UU"]);
 
 /** Display info for a single git status code (XY porcelain, or one side of it). */
 export function getGitStatusInfo(status: string, isStaged: boolean = false): GitStatusInfo {
   const raw = (status || "").trim();
   const normalized = raw.toUpperCase();
+
+  // Conflict states contain "U" but are not untracked. Git also reports the
+  // single code "U" from some callers, so treat it as a conflict too.
+  if (CONFLICT_CODES.has(normalized) || normalized === "U") {
+    return {
+      charStatus: "!",
+      label: "Conflict",
+      colorClass: CONFLICT_CLASSES,
+      isStaged,
+    };
+  }
 
   let charStatus = "M";
   let label = "Modified";
@@ -42,23 +57,23 @@ export function getGitStatusInfo(status: string, isStaged: boolean = false): Git
   const pick = (code: string, staged: boolean): void => {
     if (code === "A") {
       charStatus = "A";
-      label = staged ? "Added (Staged)" : "Added";
+      label = staged ? "Added (staged)" : "Added";
       colorClass = UNTRACKED_CLASSES;
     } else if (code === "D") {
       charStatus = "D";
-      label = staged ? "Deleted (Staged)" : "Deleted";
+      label = staged ? "Deleted (staged)" : "Deleted";
       colorClass = DELETED_CLASSES;
     } else if (code === "R") {
       charStatus = "R";
-      label = staged ? "Renamed (Staged)" : "Renamed";
+      label = staged ? "Renamed (staged)" : "Renamed";
       colorClass = RENAMED_CLASSES;
-    } else if (code === "U" || code === "?") {
-      charStatus = "U";
+    } else if (code === "?") {
+      charStatus = "?";
       label = "Untracked";
       colorClass = UNTRACKED_CLASSES;
     } else {
       charStatus = "M";
-      label = staged ? "Modified (Staged)" : "Modified";
+      label = staged ? "Modified (staged)" : "Modified";
       colorClass = MODIFIED_CLASSES;
     }
   };
@@ -66,7 +81,11 @@ export function getGitStatusInfo(status: string, isStaged: boolean = false): Git
   if (isStaged) {
     pick(normalized[0] || "M", true);
   } else {
-    if (normalized === "??" || normalized === "?" || normalized === "U" || normalized === "UNTRACKED") {
+    if (
+      normalized === "??" ||
+      normalized === "?" ||
+      normalized === "UNTRACKED"
+    ) {
       pick("?", false);
     } else {
       pick(normalized[1] || normalized[0] || "M", false);

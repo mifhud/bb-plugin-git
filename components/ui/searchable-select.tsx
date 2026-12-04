@@ -131,7 +131,7 @@ export function SearchableSelect({
           title={triggerTitle}
           className={cn(
             "flex min-w-0 flex-1 cursor-pointer items-center gap-1 rounded-[3px] px-1 py-0.5 text-left",
-            "text-[11px] text-sidebar-foreground",
+            "text-[11px] text-sidebar-foreground max-md:pointer-coarse:min-h-9",
             CONTROL_HOVER_TRANSITION,
             "hover:bg-state-hover hover:text-foreground",
             open && "bg-state-active",
@@ -178,6 +178,9 @@ export function SearchableSelect({
               role="combobox"
               aria-expanded
               aria-controls={listId}
+              aria-activedescendant={
+                filtered.length > 0 ? `${listId}-option-${Math.min(activeIndex, filtered.length - 1)}` : undefined
+              }
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
               autoComplete="off"
@@ -203,7 +206,7 @@ export function SearchableSelect({
           >
             {filtered.length === 0 ? (
               <p className="px-2 py-1.5 text-[11px] text-muted-foreground">
-                No matching option
+                No matching options
               </p>
             ) : (
               filtered.map((option, index) => {
@@ -215,6 +218,7 @@ export function SearchableSelect({
                   <button
                     key={option.value}
                     type="button"
+                    id={`${listId}-option-${index}`}
                     data-index={index}
                     role="option"
                     aria-selected={isSelected}
@@ -222,7 +226,7 @@ export function SearchableSelect({
                     onClick={() => selectOption(option)}
                     onMouseEnter={() => setActiveIndex(index)}
                     className={cn(
-                      "flex w-full min-w-0 cursor-pointer items-center gap-1 px-2 py-1 text-left text-[11px] text-sidebar-foreground",
+                      "flex w-full min-w-0 cursor-pointer items-center gap-1 px-2 py-1 text-left text-[11px] text-sidebar-foreground max-md:pointer-coarse:min-h-9",
                       CONTROL_HOVER_TRANSITION,
                       "hover:bg-state-hover hover:text-foreground",
                       isActive && "bg-state-active",

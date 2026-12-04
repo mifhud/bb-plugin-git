@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRpc, useSettings } from "@get-bb/plugin-sdk/app";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Icon } from "@/components/ui/icon";
@@ -30,7 +31,7 @@ export function FileHistoryPanel({
   rootId: string;
   repo: string;
   viewMode: ViewMode;
-  /** A file path injected by the graph tab's "File History" jump. Loads it on
+  /** A file path injected by the graph tab's "File history" jump. Loads it on
    *  mount; null leaves the panel on its empty placeholder state. */
   targetPath?: string | null;
   onOpenDiff?: (target: DiffTarget) => boolean;
@@ -66,7 +67,7 @@ export function FileHistoryPanel({
   );
 
   /** Reset the list state and load one path: the manual refresh and the graph
-   *  tab's "File History" jump (which arrives as `targetPath`) share this. */
+   *  tab's "File history" jump (which arrives as `targetPath`) share this. */
   const resetAndLoad = useCallback(
     (path: string): void => {
       const trimmed = path.trim();
@@ -94,7 +95,7 @@ export function FileHistoryPanel({
     );
   };
 
-  /* A path injected from the graph tab's right-click "File History" jumps the
+  /* A path injected from the graph tab's right-click "File history" jumps the
    * File tab to that file. The pane remounts on each visit to the File tab, so
    * this fires fresh whenever the tab opens with a pending path. */
   useEffect(() => {
@@ -138,8 +139,8 @@ export function FileHistoryPanel({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center gap-1 border-b border-sidebar-border px-1.5 py-1">
         <Input
-          aria-label="File path"
-          placeholder="File path"
+          aria-label="File path relative to the repository"
+          placeholder="File path, e.g. src/index.ts"
           value={filePath}
           onChange={(event) => setFilePath(event.target.value)}
           onKeyDown={(event) => {
@@ -153,15 +154,16 @@ export function FileHistoryPanel({
           size="sm"
           className="h-6 shrink-0 gap-1 px-2 text-[10px]"
           disabled={loading || filePath.trim() === ""}
+          title="Show commits that touched this file"
           onClick={refresh}
         >
           <Icon name={loading ? "Loading" : "Search"} className={`size-3${loading ? " animate-spin" : ""}`} />
-          History
+          Show history
         </Button>
       </div>
 
       {error !== null ? (
-        <div className="shrink-0 border-b border-sidebar-border bg-destructive/10 px-2 py-1.5">
+        <div role="alert" className="shrink-0 border-b border-sidebar-border bg-destructive/10 px-2 py-1.5">
           <p className="text-[11px] text-destructive">{error}</p>
         </div>
       ) : null}
@@ -181,6 +183,7 @@ export function FileHistoryPanel({
               <div key={commit.hash} className="border-b border-border/50">
                 <button
                   type="button"
+                  aria-expanded={expanded.has(commit.hash)}
                   className="flex w-full items-start gap-2 px-2 py-1.5 text-left transition-colors hover:bg-state-hover"
                   onClick={() => toggleExpand(commit.hash)}
                   title={commit.message}
@@ -227,16 +230,18 @@ export function FileHistoryPanel({
                         size="icon"
                         className="size-6 shrink-0 ml-auto"
                         aria-label="Copy commit hash"
+                        title="Copy commit hash"
                         onClick={() => {
                           void copyPlainText(commit.hash).then((copied) => {
-                            if (!copied) setError("Could not copy to the clipboard.");
+                            if (copied) toast.success("Commit hash copied");
+                            else toast.error("Could not copy the commit hash");
                           });
                         }}
                       >
                         <Icon name="Copy" className="size-3.5" />
                       </Button>
                     </div>
-                    <p className="px-2 pb-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <p className="px-2 pb-0.5 text-[10px] font-semibold text-muted-foreground">
                       Files ({commit.files?.length ?? 0})
                     </p>
                     {(commit.files ?? []).length === 0 ? (

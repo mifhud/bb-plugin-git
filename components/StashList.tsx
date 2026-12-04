@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { useRpc, useSettings } from "@get-bb/plugin-sdk/app";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/ui/icon";
 import { ConfirmDialog } from "@/components/GitDialogs";
@@ -32,6 +33,8 @@ export function StashList({
   actionBusy,
   refreshToken,
   viewMode,
+  hasChanges,
+  branch,
   onOpenDiff,
 }: {
   rootId: string;
@@ -41,6 +44,10 @@ export function StashList({
   /** Bumped by the rail after any mutation; the list reloads on each bump. */
   refreshToken: number;
   viewMode: ViewMode;
+  /** Whether the working tree has anything to stash. */
+  hasChanges: boolean;
+  /** Checked-out branch, shown in the push hint. */
+  branch: string;
   /** Open a stash file's diff as a side-panel tab; false keeps the in-rail view. */
   onOpenDiff?: (target: DiffTarget) => boolean;
 }) {
@@ -143,7 +150,7 @@ export function StashList({
   };
 
   const handlePush = (): void => {
-    if (actionBusy) return;
+    if (actionBusy || !hasChanges) return;
     void runAction({
       action: "stash_push",
       message: stashMessage.trim() || undefined,
@@ -155,6 +162,23 @@ export function StashList({
       }
     });
   };
+
+  const requestApplyFile = (ref: string, file: string): void => {
+    setConfirm({
+      message: `Apply ${file} from ${ref}? This restores that file's stashed changes.`,
+      confirmLabel: "Apply file",
+      destructive: false,
+      stashRef: ref,
+      run: () => runAction({ action: "stash_apply_file", stash: ref, file }),
+    });
+  };
+
+  const canStash = hasChanges && !actionBusy;
+  const stashLabel = actionBusy
+    ? "Stashing…"
+    : stashMessage.trim() === ""
+      ? "Stash"
+      : "Stash with message";
 
   if (loading && stashes.length === 0) {
     return <p className="p-4 text-center text-[11px] text-muted-foreground">Loading stashes…</p>;
@@ -191,10 +215,10 @@ export function StashList({
             }
           }}
           rows={2}
-          placeholder="Stash message"
-          aria-label="Stash message"
+          placeholder="Stash message (optional)"
+          aria-label="Stash message (optional)"
           disabled={actionBusy}
-          className="min-h-9 w-full resize-y rounded-md border border-input bg-transparent px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+          className="min-h-9 w-full resize-y rounded-md border border-input bg-transparent px-2 py-1.5 text-xs text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
         />
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <label className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
@@ -202,21 +226,26 @@ export function StashList({
               type="checkbox"
               checked={stashStagedOnly}
               onChange={(event) => setStashStagedOnly(event.target.checked)}
-              disabled={actionBusy}
+              disabled={actionBusy || !hasChanges}
               className="h-3 w-3 rounded border-border text-success focus-visible:ring-1 focus:ring-ring"
               aria-label="Stash staged changes only"
             />
-            <span className="truncate">Stash staged changes only</span>
+            <span className="truncate">Staged changes only</span>
           </label>
           <Button
             type="button"
             size="sm"
             className="h-7 shrink-0 px-3 text-xs"
-            disabled={actionBusy}
-            aria-label="Stash"
+            disabled={!canStash}
+            aria-label={stashLabel}
+            title={
+              hasChanges
+                ? `Stash changes on ${branch === "" ? "the current branch" : branch}`
+                : "Nothing to stash"
+            }
             onClick={handlePush}
           >
-            {actionBusy ? "Stashing…" : "Stash"}
+            {stashLabel}
           </Button>
         </div>
       </div>
@@ -237,13 +266,15 @@ export function StashList({
                 <div
                   role="button"
                   tabIndex={0}
+                  aria-expanded={isOpen}
                   className={
                     "flex min-w-0 cursor-pointer items-center gap-1.5 px-2 py-1.5 " +
                     (isOpen ? "bg-state-hover" : "hover:bg-state-hover")
                   }
                   onClick={() => (isOpen ? closeStash(stash.ref) : openStash(stash))}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter") return;
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
                     if (isOpen) closeStash(stash.ref);
                     else openStash(stash);
                   }}
@@ -254,10 +285,10 @@ export function StashList({
                     className="size-3 shrink-0 text-muted-foreground"
                   />
                   <span
-                    className="shrink-0 rounded border border-border px-1 text-[8px] text-muted-foreground"
+                    className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground"
                     title={stash.branch || undefined}
                   >
-                    {stash.branch || "HEAD"}
+                    {stash.branch || "No branch"}
                   </span>
                   <span
                     className="min-w-0 truncate text-[11px] font-medium text-foreground"
@@ -267,7 +298,7 @@ export function StashList({
                   </span>
                   {stash.hash !== undefined ? (
                     <span
-                      className="shrink-0 font-mono text-[9px] text-muted-foreground"
+                      className="shrink-0 font-mono text-[10px] text-muted-foreground"
                       title={stash.hash}
                     >
                       {stash.hash}
@@ -300,10 +331,14 @@ export function StashList({
                         variant="ghost"
                         size="icon"
                         className="size-6 shrink-0 ml-auto"
-                        aria-label="Copy stash ref"
+                        aria-label="Copy stash reference"
+                        title="Copy stash reference"
                         disabled={actionBusy}
                         onClick={() => {
-                          void copyPlainText(stash.ref);
+                          void copyPlainText(stash.ref).then((copied) => {
+                            if (copied) toast.success("Stash reference copied");
+                            else toast.error("Could not copy the stash reference");
+                          });
                         }}
                       >
                         <Icon name="Copy" className="size-3.5" />
@@ -314,14 +349,14 @@ export function StashList({
                       <p className="text-xs font-medium text-foreground">{stash.message}</p>
                       <div className="mt-1 flex items-center gap-1.5">
                         <span
-                          className="shrink-0 rounded border border-border px-1 text-[9px] text-muted-foreground"
+                          className="shrink-0 rounded border border-border px-1 text-[10px] text-muted-foreground"
                           title={stash.branch || undefined}
                         >
-                          {stash.branch || "HEAD"}
+                          {stash.branch || "No branch"}
                         </span>
                         {stash.hash !== undefined ? (
                           <span
-                            className="shrink-0 font-mono text-[9px] text-muted-foreground"
+                            className="shrink-0 font-mono text-[10px] text-muted-foreground"
                             title={stash.hash}
                           >
                             {stash.hash}
@@ -339,7 +374,7 @@ export function StashList({
                           disabled={actionBusy}
                           onClick={() =>
                             setConfirm({
-                              message: `Apply ${stash.ref}?`,
+                              message: `Apply ${stash.ref}? The stash stays in the list.`,
                               confirmLabel: "Apply",
                               destructive: false,
                               stashRef: stash.ref,
@@ -357,7 +392,7 @@ export function StashList({
                           disabled={actionBusy}
                           onClick={() =>
                             setConfirm({
-                              message: `Pop ${stash.ref}?`,
+                              message: `Pop ${stash.ref}? Applies the stash and removes it from the list.`,
                               confirmLabel: "Pop",
                               destructive: false,
                               stashRef: stash.ref,
@@ -389,7 +424,7 @@ export function StashList({
                     </div>
 
                     {/* File list — its own scroll area keeps a big stash compact. */}
-                    <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <p className="px-2 py-1 text-[10px] font-semibold text-muted-foreground">
                       Files ({files.length})
                     </p>
                     <div className="max-h-72 overflow-y-auto">
@@ -412,22 +447,12 @@ export function StashList({
                           fileAction={(file) => ({
                             icon: "ArchiveRestore",
                             title: `Apply ${file} from ${stash.ref}`,
-                            onClick: () =>
-                              void runAction({
-                                action: "stash_apply_file",
-                                stash: stash.ref,
-                                file,
-                              }),
+                            onClick: () => requestApplyFile(stash.ref, file),
                           })}
                           fileContextMenu={(file) => [
                             {
                               label: `Apply ${file} from stash`,
-                              onSelect: () =>
-                                void runAction({
-                                  action: "stash_apply_file",
-                                  stash: stash.ref,
-                                  file,
-                                }),
+                              onSelect: () => requestApplyFile(stash.ref, file),
                             },
                           ]}
                         />

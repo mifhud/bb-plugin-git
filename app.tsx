@@ -21,7 +21,7 @@ export default definePluginApp((app) => {
   // own its padding and scrolling.
   app.slots.threadPanelAction({
     id: GIT_DIFF_ACTION_ID,
-    title: "Git Diff",
+    title: "Git diff",
     component: GitDiffPanel,
     layout: "flush",
   });
@@ -31,7 +31,7 @@ export default definePluginApp((app) => {
   // threadPanelAction slot is thread-only and not rendered there.
   app.slots.experimental_newThreadPanelAction({
     id: GIT_DIFF_ACTION_ID,
-    title: "Git Diff",
+    title: "Git diff",
     component: GitDiffPanel,
     layout: "flush",
   });

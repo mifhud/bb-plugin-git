@@ -26,6 +26,16 @@ import type { rpcContract } from "../contract";
 
 const STATUS_POLL_MS = 5000;
 const REPO_POLL_MS = 1500;
+
+const RAIL_TABS = [
+  { id: "changes", label: "Changes", title: "Staged and unstaged changes" },
+  { id: "graph", label: "Graph", title: "Every branch, remote and tag" },
+  { id: "history", label: "Branch history", title: "Commits on the checked-out branch" },
+  { id: "file", label: "File history", title: "Commits that touched one file" },
+  { id: "stash", label: "Stashes", title: "Stashed changes" },
+] as const;
+
+type RailTab = (typeof RAIL_TABS)[number]["id"];
 /** Per-thread commit state slot — keeps message + AI generation flag
  * and error banner isolated when switching BB threads. GitRail is mounted once per window,
  * so a Map keyed by threadId gives each thread its own draft. */
@@ -71,7 +81,7 @@ export function GitRail() {
   const [manualTick, setManualTick] = useState(0);
 
   // Tab / detail / drafts.
-  const [tab, setTab] = useState<"changes" | "graph" | "history" | "file" | "stash">("changes");
+  const [tab, setTab] = useState<RailTab>("changes");
   const [viewMode, setViewMode] = useState<ViewMode>(readStoredViewMode);
   const [message, setMessage] = useState("");
   const [diffFile, setDiffFile] = useState<GitChange | null>(null);
@@ -410,6 +420,21 @@ export function GitRail() {
     setConfirm({ message, confirmLabel: "Discard", destructive: true, run: execute });
   };
 
+  /** Bulk discard uses `revert_all`: `revert` requires a file and would fail. */
+  const requestDiscardAll = (): void => {
+    const execute = (): Promise<boolean> => runAction({ action: "revert_all" });
+    if (!confirmDiscard) {
+      void execute();
+      return;
+    }
+    setConfirm({
+      message: "Discard all unstaged changes? This cannot be undone.",
+      confirmLabel: "Discard all",
+      destructive: true,
+      run: execute,
+    });
+  };
+
   /**
    * Push / sync on a branch with no upstream would fail outright. Ask once,
    * then publish: push --set-upstream origin HEAD creates the remote branch
@@ -531,23 +556,42 @@ export function GitRail() {
 
   const isRepo = status?.isRepo === true;
   const stagedCount = (status?.changes ?? []).filter((c) => c.staged).length;
+  /* `git stash push` ignores untracked files unless `-u` is set, so only
+   * tracked changes make the Stash button meaningful. */
+  const hasTrackedChanges = (status?.changes ?? []).some((c) => c.status !== "??");
 
   const body = (() => {
     if (rootId === null) {
       return (
-        <p className="p-4 text-[11px] text-muted-foreground">
-          Choose a project or thread workspace with a checkout.
-        </p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
+          <Icon name="Folder" className="size-5 text-muted-foreground" />
+          <p className="text-xs text-muted-foreground">
+            {loadingRoots ? "Loading workspaces…" : "No workspace selected."}
+          </p>
+          <p className="text-[10px] text-muted-foreground">
+            Choose a project or thread workspace with a checkout above.
+          </p>
+        </div>
       );
     }
     if (status === null) {
-      return <p className="p-4 text-[11px] text-muted-foreground">Loading git status…</p>;
+      return (
+        <div className="flex flex-1 items-center justify-center gap-2 p-6 text-center">
+          <Icon name="Spinner" className="size-4 animate-spin text-muted-foreground" />
+          <p className="text-[11px] text-muted-foreground">Loading git status…</p>
+        </div>
+      );
     }
     if (!isRepo) {
       return (
-        <div className="flex flex-col gap-1 p-4 text-[11px] text-muted-foreground">
-          <p>Not a git repository.</p>
-          {repos.length > 1 ? <p>Pick a repository from the selector above.</p> : null}
+        <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
+          <Icon name="FolderGit" className="size-5 text-muted-foreground" />
+          <p className="text-xs text-muted-foreground">Not a git repository.</p>
+          <p className="text-[10px] text-muted-foreground">
+            {repos.length > 1
+              ? "Pick a repository from the selector above."
+              : "Choose a workspace that contains a git checkout."}
+          </p>
         </div>
       );
     }
@@ -582,6 +626,8 @@ export function GitRail() {
           actionBusy={busy}
           viewMode={viewMode}
           refreshToken={stashToken}
+          hasChanges={hasTrackedChanges}
+          branch={status.branch}
           onOpenDiff={openDiff}
         />
       );
@@ -616,6 +662,7 @@ export function GitRail() {
           message={message}
           onMessageChange={setMessage}
           hasStagedChanges={stagedCount > 0}
+          hasWorkingChanges={status.changes.length > 0}
           stagedCount={stagedCount}
           isBusy={busy}
           isCommitting={committing}
@@ -636,13 +683,11 @@ export function GitRail() {
           onStage={(file) => void runAction({ action: "stage", file })}
           onUnstage={(file) => void runAction({ action: "unstage", file })}
           onDiscard={(file) =>
-            requestDiscard(`Discard all changes in ${file}? This cannot be undone.`, file)
+            requestDiscard(`Discard changes in ${file}? This cannot be undone.`, file)
           }
           onStageAll={() => void runAction({ action: "stage_all" })}
           onUnstageAll={() => void runAction({ action: "unstage_all" })}
-          onDiscardAll={() =>
-            requestDiscard("Discard ALL unstaged changes? This cannot be undone.")
-          }
+          onDiscardAll={requestDiscardAll}
           onFileHistory={openFileHistory}
         />
       </>
@@ -665,25 +710,27 @@ export function GitRail() {
           variant="ghost"
           size="icon"
           className="size-7 shrink-0 p-0"
-          aria-label="Hide git panel"
+          aria-label="Hide Git panel"
+          title="Hide Git panel"
           onClick={() => writeStoredOpen(false)}
         >
-          <Icon name="GitBranch" className="size-4" />
+          <Icon name="ChevronRight" className="size-4" />
         </Button>
       </div>
 
       {/* Workspace root selector */}
       <div className="flex shrink-0 items-center gap-1 border-b border-sidebar-border px-1.5 py-1">
         <SearchableSelect
-          ariaLabel="Git workspace folder"
-          triggerTitle="Pinned workspace — switching threads does not change this panel"
+          ariaLabel="Workspace folder"
+          triggerTitle="Workspace folder whose repository this panel shows"
           value={selectedId}
           onValueChange={(id) => {
             setSelectedId(id);
             writePinnedRoot(id);
           }}
-          placeholder="Choose a folder"
-          searchPlaceholder="Search projects…"
+          placeholder="Choose a workspace folder"
+          searchPlaceholder="Search workspaces…"
+          listAriaLabel="Workspace folders"
           options={choices.map((choice) => ({
             value: choice.id,
             label: choice.label,
@@ -710,8 +757,9 @@ export function GitRail() {
             setRepo(value);
             setDiffFile(null);
           }}
-          placeholder={repos.length === 0 ? "No repositories" : undefined}
+          placeholder={repos.length === 0 ? "No repositories" : "Choose a repository"}
           searchPlaceholder="Search repositories…"
+          listAriaLabel="Repositories"
           options={repos.map((value) => ({
             value,
             label: value === "." ? `${chosen?.workspace.rootName ?? "."} (root)` : value,
@@ -761,39 +809,56 @@ export function GitRail() {
       ) : null}
 
       {isRepo ? (
-        <div className="flex shrink-0 items-center border-b border-sidebar-border px-1.5 py-1">
-          {(["changes", "graph", "history", "file", "stash"] as const).map((name) => (
+        <div
+          role="tablist"
+          aria-label="Git views"
+          className="flex shrink-0 items-center overflow-x-auto border-b border-sidebar-border px-1.5 py-1"
+        >
+          {RAIL_TABS.map(({ id, label, title }) => (
             <button
-              key={name}
+              key={id}
               type="button"
-              aria-pressed={tab === name}
+              id={`git-tab-${id}`}
+              role="tab"
+              aria-selected={tab === id}
+              aria-controls="git-tabpanel"
+              title={title}
               onClick={() => {
-                setTab(name);
+                setTab(id);
                 setDiffFile(null);
                 setFileHistoryPath(null);
               }}
-              className={`rounded px-2 py-1 text-[11px] font-medium capitalize transition-colors ${
-                tab === name
+              className={`shrink-0 whitespace-nowrap rounded px-2 py-1 text-[11px] font-medium transition-colors ${
+                tab === id
                   ? "bg-state-active text-foreground"
                   : "text-muted-foreground hover:bg-state-hover"
               }`}
             >
-              {name}
-              {name === "changes" && (status?.changes.length ?? 0) > 0 && status !== null ? (
-                <span className="ml-1 text-[9px] text-muted-foreground">{status.changes.length}</span>
+              {label}
+              {id === "changes" && (status?.changes.length ?? 0) > 0 && status !== null ? (
+                <span className="ml-1 text-[10px] text-muted-foreground">{status.changes.length}</span>
               ) : null}
             </button>
           ))}
         </div>
       ) : null}
 
-      {rootError !== null ? <p className="px-2 py-2 text-[11px] text-destructive">{rootError}</p> : null}
+      {rootError !== null ? (
+        <p role="alert" className="px-2 py-2 text-[11px] text-destructive">
+          {rootError}
+        </p>
+      ) : null}
       {error !== null ? (
-        <div className="flex items-start justify-between gap-2 border-b border-sidebar-border bg-destructive/10 px-2 py-1.5">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="flex items-start justify-between gap-2 border-b border-sidebar-border bg-destructive/10 px-2 py-1.5"
+        >
           <p className="min-w-0 text-[11px] text-destructive">{error}</p>
           <button
             type="button"
             aria-label="Dismiss error"
+            title="Dismiss error"
             className="shrink-0 text-muted-foreground hover:text-foreground"
             onClick={dismissError}
           >
@@ -802,10 +867,19 @@ export function GitRail() {
         </div>
       ) : null}
       {loadingRoots && choices.length === 0 ? (
-        <p className="px-2 py-2 text-[11px] text-muted-foreground">Loading folders…</p>
+        <p aria-live="polite" className="px-2 py-2 text-[11px] text-muted-foreground">
+          Loading workspaces…
+        </p>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 flex-col">{body}</div>
+      <div
+        role={isRepo ? "tabpanel" : undefined}
+        id={isRepo ? "git-tabpanel" : undefined}
+        aria-labelledby={isRepo ? `git-tab-${tab}` : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        {body}
+      </div>
 
       {confirm !== null ? (
         <ConfirmDialog

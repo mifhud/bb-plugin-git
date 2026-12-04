@@ -162,6 +162,23 @@ export function DiffView({
       active ? "bg-state-active text-foreground" : "text-muted-foreground hover:bg-state-hover",
     );
 
+  const contextLabel =
+    target.kind === "working"
+      ? target.staged
+        ? "Staged"
+        : "Working tree"
+      : target.kind === "commit"
+        ? `Commit ${target.hash.slice(0, 7)}`
+        : target.stash;
+  const contextTitle =
+    target.kind === "working"
+      ? target.staged
+        ? "Staged changes (index vs HEAD)"
+        : "Unstaged working-tree changes"
+      : target.kind === "commit"
+        ? `File at commit ${target.hash}`
+        : `File in stash ${target.stash}`;
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-sidebar-border px-1.5 py-1">
@@ -172,11 +189,18 @@ export function DiffView({
             size="icon"
             className="size-6 shrink-0"
             aria-label="Back"
+            title="Back"
             onClick={onBack}
           >
             <Icon name="ChevronLeft" className="size-4" />
           </Button>
         ) : null}
+        <span
+          className="shrink-0 rounded border border-border px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground"
+          title={contextTitle}
+        >
+          {contextLabel}
+        </span>
         <span className="min-w-0 flex-1 truncate text-[11px] font-medium text-foreground" title={file}>
           {file}
         </span>
@@ -185,29 +209,41 @@ export function DiffView({
           <span className="text-destructive">−{deletions}</span>
         </span>
         <span className="flex shrink-0 items-center gap-0.5">
-          <button type="button" className={toggleClass(!split)} onClick={() => setSplit(false)}>
+          <button
+            type="button"
+            aria-pressed={!split}
+            className={toggleClass(!split)}
+            onClick={() => setSplit(false)}
+          >
             Unified
           </button>
-          <button type="button" className={toggleClass(split)} onClick={() => setSplit(true)}>
+          <button
+            type="button"
+            aria-pressed={split}
+            className={toggleClass(split)}
+            onClick={() => setSplit(true)}
+          >
             Split
           </button>
           <button
             type="button"
             title="Ignore whitespace-only changes"
+            aria-label="Ignore whitespace-only changes"
             aria-pressed={ignoreWhitespace}
             className={toggleClass(ignoreWhitespace)}
             onClick={() => setIgnoreWhitespace((value) => !value)}
           >
-            WS
+            Whitespace
           </button>
           <button
             type="button"
             title="Show the whole file instead of the changed hunks"
+            aria-label="Show full file context"
             aria-pressed={fullContext}
             className={toggleClass(fullContext)}
             onClick={() => setFullContext((value) => !value)}
           >
-            Full
+            Full file
           </button>
         </span>
       </div>
@@ -215,7 +251,9 @@ export function DiffView({
       {loading ? (
         <p className="p-4 text-center text-[11px] text-muted-foreground">Loading diff…</p>
       ) : error !== null ? (
-        <p className="p-4 text-[11px] text-destructive">{error}</p>
+        <div role="alert" className="p-4 text-center text-[11px] text-destructive">
+          {error}
+        </div>
       ) : diff.trim() === "" || diff === "No differences found" ? (
         <p className="p-4 text-[11px] text-muted-foreground">No differences.</p>
       ) : split ? (
@@ -231,11 +269,11 @@ function UnifiedBody({ lines, truncated, renderCap }: { lines: DiffLine[]; trunc
   const shown = truncated ? lines.slice(0, renderCap) : lines;
   return (
     <div data-git-scroll className="min-h-0 flex-1 h-full overflow-y-scroll overflow-x-auto">
-      <pre className="min-w-max font-mono text-[11px] leading-[1.45]">
+      <pre className="min-w-max font-mono text-xs leading-[1.45]">
         {shown.map((line, index) => {
           if (line.type === "meta") {
             return (
-              <div key={index} className="bg-state-hover px-2 text-[10px] text-muted-foreground">
+              <div key={index} className="bg-state-hover px-2 text-[11px] text-muted-foreground">
                 {line.text}
               </div>
             );
@@ -249,10 +287,10 @@ function UnifiedBody({ lines, truncated, renderCap }: { lines: DiffLine[]; trunc
                 : "text-foreground/85";
           return (
             <div key={index} className="flex" style={style}>
-              <span className="sticky left-0 w-9 shrink-0 select-none border-r border-border/60 bg-transparent px-1 text-right text-[9px] text-muted-foreground" style={style}>
+              <span className="sticky left-0 w-9 shrink-0 select-none border-r border-border/60 bg-transparent px-1 text-right text-[10px] text-muted-foreground" style={style}>
                 {line.oldLineNumber ?? ""}
               </span>
-              <span className="w-9 shrink-0 select-none px-1 text-right text-[9px] text-muted-foreground" style={style}>
+              <span className="w-9 shrink-0 select-none px-1 text-right text-[10px] text-muted-foreground" style={style}>
                 {line.newLineNumber ?? ""}
               </span>
               {/* The +/- marker is its own non-selectable column: dragging a
@@ -267,7 +305,7 @@ function UnifiedBody({ lines, truncated, renderCap }: { lines: DiffLine[]; trunc
           );
         })}
         {truncated ? (
-          <div className="px-2 py-1 text-[10px] text-muted-foreground">
+          <div className="px-2 py-1 text-[11px] text-muted-foreground">
             … {lines.length - renderCap} more lines not shown
           </div>
         ) : null}
@@ -299,11 +337,11 @@ function SplitBody({ rows, truncated, renderCap }: { rows: SplitDiffRow[]; trunc
         style={{ flexBasis: `${ratio * 100}%` }}
         className="min-h-0 min-w-0 shrink grow-0 h-full overflow-y-scroll overflow-x-auto border-r border-border/40"
       >
-        <div className="min-w-max font-mono text-[11px] leading-[1.45]">
+        <div className="min-w-max font-mono text-xs leading-[1.45]">
           {shown.map((row, index) => {
             if (row.isMeta === true) {
               return (
-                <div key={index} className="bg-state-hover px-2 text-[10px] text-muted-foreground">
+                <div key={index} className="bg-state-hover px-2 text-[11px] text-muted-foreground">
                   {row.metaText ?? ""}
                 </div>
               );
@@ -311,7 +349,7 @@ function SplitBody({ rows, truncated, renderCap }: { rows: SplitDiffRow[]; trunc
             return <SplitCell side={row.left} />;
           })}
           {truncated ? (
-            <div className="px-2 py-1 text-[10px] text-muted-foreground">
+            <div className="px-2 py-1 text-[11px] text-muted-foreground">
               … {rows.length - renderCap} more rows not shown
             </div>
           ) : null}
@@ -323,11 +361,11 @@ function SplitBody({ rows, truncated, renderCap }: { rows: SplitDiffRow[]; trunc
         onScroll={() => syncVerticalScroll(rightPane.current, leftPane.current)}
         className="min-h-0 min-w-0 flex-1 h-full overflow-y-scroll overflow-x-auto"
       >
-        <div className="min-w-max font-mono text-[11px] leading-[1.45]">
+        <div className="min-w-max font-mono text-xs leading-[1.45]">
           {shown.map((row, index) => {
             if (row.isMeta === true) {
               return (
-                <div key={index} className="bg-state-hover px-2 text-[10px] text-muted-foreground">
+                <div key={index} className="bg-state-hover px-2 text-[11px] text-muted-foreground">
                   {row.metaText ?? ""}
                 </div>
               );
@@ -335,7 +373,7 @@ function SplitBody({ rows, truncated, renderCap }: { rows: SplitDiffRow[]; trunc
             return <SplitCell side={row.right} />;
           })}
           {truncated ? (
-            <div className="px-2 py-1 text-[10px] text-muted-foreground">
+            <div className="px-2 py-1 text-[11px] text-muted-foreground">
               … {rows.length - renderCap} more rows not shown
             </div>
           ) : null}
@@ -415,7 +453,7 @@ function SplitCell({
   return (
     <span className="flex w-full" style={style}>
       <span
-        className="w-8 shrink-0 select-none px-1 text-right text-[9px] text-muted-foreground"
+        className="w-8 shrink-0 select-none px-1 text-right text-[10px] text-muted-foreground"
         style={style}
       >
         {side.lineNumber}

@@ -111,7 +111,7 @@ export function AgentPicker() {
   }
 
   return (
-    <div className="space-y-3">
+    <div aria-busy={saving} className="space-y-3">
       <ChoiceRow
         description="Whatever the project's default execution options are set to."
         disabled={saving}
@@ -129,6 +129,7 @@ export function AgentPicker() {
           />
           <Input
             aria-label="Search models"
+            autoComplete="off"
             className="pl-8"
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search models"
@@ -137,6 +138,7 @@ export function AgentPicker() {
         </div>
         <Button
           aria-label="Reload models"
+          title="Reload models"
           disabled={discovering}
           onClick={() => void load(true)}
           size="icon"
@@ -187,14 +189,14 @@ export function AgentPicker() {
       </div>
 
       {pending.length > 0 ? (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground">
+        <p aria-live="polite" className="flex items-center gap-2 text-xs text-muted-foreground">
           <Icon aria-hidden className="size-3.5 animate-spin" name="Spinner" />
           Loading models from {pending.join(", ")}…
         </p>
       ) : null}
 
       {unavailable.length > 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p aria-live="polite" className="text-xs text-muted-foreground">
           No models from {unavailable.join(", ")}. Sign in to those agents to
           pick one of their models.
         </p>
